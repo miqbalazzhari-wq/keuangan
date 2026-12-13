@@ -84,11 +84,12 @@ function tampilkan(html, nama) {
   document.open(); document.write(html); document.close();
 }
 
-/* Tampilan baru tersedia: muat ulang otomatis (sekali), supaya tidak memakai tampilan lama */
+/* Tampilan baru tersedia: muat ulang otomatis supaya tidak memakai tampilan lama (maks. 1x per 20 detik) */
 function adaVersiBaru() {
   try {
-    if (sessionStorage.getItem('sudahMuatUlang') === '1') return;
-    sessionStorage.setItem('sudahMuatUlang', '1');
+    var t = Number(sessionStorage.getItem('muatUlangT') || 0);
+    if (Date.now() - t < 20000) return;
+    sessionStorage.setItem('muatUlangT', String(Date.now()));
   } catch (e) {}
   setTimeout(function () { location.reload(); }, 300);
 }
@@ -168,18 +169,45 @@ function mintaKunci(pesan) {
   };
 }
 
-/* Tombol Keluar (pojok kanan atas) */
+/* Tombol Keluar + tombol notifikasi HP (pojok kanan atas) */
 function tombolKeluar() {
+  var GAYA = 'position:fixed;top:calc(10px + env(safe-area-inset-top));z-index:9999;width:auto;padding:6px 12px;border:1px solid #c8e6c9;border-radius:16px;background:#fff;color:#1b5e20;font:600 12px Roboto,Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.12)';
+  var adaNotif = ('Notification' in window) && ('serviceWorker' in navigator);
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) {}
+  window.kirimNotifHP = function (judul, isi) {
+    try {
+      if (!adaNotif || Notification.permission !== 'granted' || localStorage.getItem('notifHP') === '0') return;
+      navigator.serviceWorker.ready.then(function (r) {
+        r.showNotification(judul, { body: isi, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'bk-' + Date.now(), vibrate: [30, 60, 30] });
+      });
+    } catch (e) {}
+  };
   function pasang() {
     if (document.getElementById('btnKeluar')) return;
     var b = document.createElement('button'); b.id = 'btnKeluar'; b.textContent = 'Keluar';
-    b.style.cssText = 'position:fixed;top:10px;right:10px;z-index:9999;width:auto;padding:6px 12px;border:1px solid #c8e6c9;border-radius:16px;background:#fff;color:#1b5e20;font:600 12px Roboto,Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.12)';
+    b.style.cssText = GAYA + ';right:10px';
     b.onclick = function () {
       if (!confirm('Keluar dari akun ini?')) return;
-      try { Object.keys(localStorage).forEach(function (x) { if (x.indexOf('ingat_') !== 0 && x !== 'mata') localStorage.removeItem(x); }); sessionStorage.removeItem('kunci'); } catch (e) {}
+      try { Object.keys(localStorage).forEach(function (x) { if (x.indexOf('ingat_') !== 0 && x !== 'mata' && x !== 'notifHP') localStorage.removeItem(x); }); sessionStorage.removeItem('kunci'); } catch (e) {}
       location.replace(location.pathname);
     };
     document.body.appendChild(b);
+    if (!adaNotif) return;
+    var n = document.createElement('button'); n.id = 'btnNotif';
+    n.style.cssText = GAYA + ';right:82px;padding:6px 9px';
+    n.title = 'Notifikasi di HP';
+    var label = function () { n.textContent = Notification.permission === 'granted' && localStorage.getItem('notifHP') !== '0' ? '🔔' : '🔕'; };
+    var aktif = function () { localStorage.setItem('notifHP', '1'); label(); window.kirimNotifHP('🔔 Notifikasi HP aktif', 'Setiap catatan yang berhasil akan muncul di bar notifikasi HP'); };
+    n.onclick = function () {
+      if (Notification.permission === 'granted') {
+        if (localStorage.getItem('notifHP') === '0') aktif(); else { localStorage.setItem('notifHP', '0'); label(); }
+        return;
+      }
+      if (Notification.permission === 'denied') { alert('Notifikasi diblokir. Izinkan notifikasi untuk website ini di pengaturan browser / HP, lalu coba lagi.'); return; }
+      Notification.requestPermission().then(function (p) { if (p === 'granted') aktif(); else label(); });
+    };
+    label();
+    document.body.appendChild(n);
   }
   if (document.body) pasang(); else window.addEventListener('DOMContentLoaded', pasang);
 }
