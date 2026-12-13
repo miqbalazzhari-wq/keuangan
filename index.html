@@ -84,6 +84,15 @@ function tampilkan(html, nama) {
   document.open(); document.write(html); document.close();
 }
 
+/* Tampilan baru tersedia: muat ulang otomatis (sekali), supaya tidak memakai tampilan lama */
+function adaVersiBaru() {
+  try {
+    if (sessionStorage.getItem('sudahMuatUlang') === '1') return;
+    sessionStorage.setItem('sudahMuatUlang', '1');
+  } catch (e) {}
+  setTimeout(function () { location.reload(); }, 300);
+}
+
 function mintaKunci(pesan) {
   document.getElementById('sp').style.display = 'none';
   document.getElementById('msg').innerHTML = '';
@@ -138,7 +147,11 @@ if (API.indexOf('/exec') < 0) {
   var ambil = minta({ api: 'halaman', k: K, p: P });
   if (lama && lama.html) {
     // buka langsung dari simpanan (cepat), tampilan terbaru disimpan untuk pembukaan berikutnya
-    ambil.then(function (j) { if (j.ok) try { localStorage.setItem(simpan, JSON.stringify(j)); } catch (e) {} }).catch(function () {});
+    ambil.then(function (j) {
+      if (!j.ok) return;
+      try { localStorage.setItem(simpan, JSON.stringify(j)); } catch (e) {}
+      if (j.html !== lama.html) adaVersiBaru();
+    }).catch(function () {});
     // tunggu halaman selesai dimuat dulu, supaya tampilan lama benar-benar diganti (bukan ditumpuk di bawah)
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { tampilkan(lama.html, lama.nama); });
     else setTimeout(function () { tampilkan(lama.html, lama.nama); }, 0);
