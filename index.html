@@ -93,6 +93,18 @@ function adaVersiBaru() {
   setTimeout(function () { location.reload(); }, 300);
 }
 
+/* Simpan ID & kata sandi di HP ini (untuk diisi otomatis saat masuk lagi setelah Keluar) */
+function sandiTersimpan() {
+  try {
+    var id = localStorage.getItem('ingat_id') || '', pw = localStorage.getItem('ingat_pw') || '';
+    return { id: id, pw: pw ? decodeURIComponent(escape(atob(pw))) : '' };
+  } catch (e) { return { id: '', pw: '' }; }
+}
+function simpanSandi(id, pw) {
+  try { localStorage.setItem('ingat_id', id); localStorage.setItem('ingat_pw', btoa(unescape(encodeURIComponent(pw)))); } catch (e) {}
+}
+function hapusSandi() { try { localStorage.removeItem('ingat_id'); localStorage.removeItem('ingat_pw'); } catch (e) {} }
+
 function mintaKunci(pesan) {
   document.getElementById('sp').style.display = 'none';
   document.getElementById('msg').innerHTML = '';
@@ -102,20 +114,21 @@ function mintaKunci(pesan) {
     '<div class="muted" style="margin-top:10px">ID</div><input id="nm" name="username" autocomplete="username" placeholder="contoh: iqbal" autocapitalize="none">' +
     '<div class="muted">Kata sandi</div><input id="pw" name="password" type="password" autocomplete="current-password" placeholder="kata sandi">' +
     '<label class="muted" style="display:flex;align-items:center;gap:6px;margin:2px 0 6px"><input type="checkbox" id="lihat" style="width:auto;margin:0">Tampilkan kata sandi</label>' +
-    '<label class="muted" style="display:flex;align-items:center;gap:6px;margin:0 0 12px"><input type="checkbox" id="ingat" checked style="width:auto;margin:0">Simpan kata sandi &amp; tetap masuk di HP ini</label>' +
+    '<label class="muted" style="display:flex;align-items:center;gap:6px;margin:0 0 12px"><input type="checkbox" id="ingat" checked style="width:auto;margin:0">Simpan ID &amp; kata sandi di HP ini</label>' +
     '<button id="ok" type="submit">Masuk</button><div class="err" id="er">' + (pesan || '') + '</div></form>' +
-    '<div style="text-align:center;margin-top:14px"><a href="#" id="bukaGanti" style="color:#1b5e20;font-size:14px;font-weight:600">🔑 Ganti ID / kata sandi</a></div>' +
-    '<form id="fGanti" style="display:none;margin-top:12px;border-top:1px solid #e5e7eb;padding-top:12px"><b>Ganti ID / kata sandi</b>' +
-    '<div class="muted" style="margin-top:8px">ID sekarang</div><input id="gId" autocomplete="username" autocapitalize="none">' +
-    '<div class="muted">Kata sandi sekarang</div><input id="gPw" type="password" autocomplete="current-password">' +
-    '<div class="muted">ID baru <span style="font-size:12px">(kosongkan kalau tidak diganti)</span></div><input id="gIdB" autocapitalize="none" placeholder="contoh: iqbal27">' +
-    '<div class="muted">Kata sandi baru <span style="font-size:12px">(min. 6 karakter, kosongkan kalau tidak diganti)</span></div><input id="gPwB" type="password" autocomplete="new-password">' +
+    '<div style="text-align:center;margin-top:14px"><a href="#" id="bukaGanti" style="color:#1b5e20;font-size:14px;font-weight:600">🔑 Ganti kata sandi</a></div>' +
+    '<form id="fGanti" style="display:none;margin-top:12px;border-top:1px solid #e5e7eb;padding-top:12px"><b>Ganti kata sandi</b>' +
+    '<div class="muted" style="margin-top:8px">ID</div><input id="gId" autocomplete="username" autocapitalize="none">' +
+    '<div class="muted">Kata sandi sekarang (untuk verifikasi)</div><input id="gPw" type="password" autocomplete="current-password">' +
+    '<div class="muted">Kata sandi baru <span style="font-size:12px">(min. 6 karakter)</span></div><input id="gPwB" type="password" autocomplete="new-password">' +
     '<div class="muted">Ulangi kata sandi baru</div><input id="gPwB2" type="password" autocomplete="new-password">' +
-    '<button id="gOk" type="submit">Simpan perubahan</button><div class="err" id="gEr"></div></form>';
+    '<button id="gOk" type="submit">Simpan kata sandi baru</button><div class="err" id="gEr"></div></form>';
   document.getElementById('layar').appendChild(d);
   var $ = function (i) { return document.getElementById(i); };
+  var tersimpan = sandiTersimpan();
+  if (tersimpan.id) { $('nm').value = tersimpan.id; $('pw').value = tersimpan.pw; }
   $('lihat').onchange = function () { $('pw').type = this.checked ? 'text' : 'password'; };
-  $('bukaGanti').onclick = function (ev) { ev.preventDefault(); var f = $('fGanti'); f.style.display = f.style.display === 'none' ? 'block' : 'none'; if (f.style.display === 'block') { $('gId').value = $('nm').value; $('gId').focus(); } };
+  $('bukaGanti').onclick = function (ev) { ev.preventDefault(); var f = $('fGanti'); f.style.display = f.style.display === 'none' ? 'block' : 'none'; if (f.style.display === 'block') { $('gId').value = $('nm').value; $('gPw').focus(); } };
   $('fMasuk').onsubmit = function (ev) {
     ev.preventDefault();
     var nm = $('nm').value.trim(), pw = $('pw').value, btn = $('ok');
@@ -124,8 +137,8 @@ function mintaKunci(pesan) {
     minta({ api: 'login', id: nm, sandi: pw }).then(function (j) {
       if (!j.ok) throw new Error(j.error);
       try {
-        if ($('ingat').checked) { localStorage.setItem('kunci', j.k); sessionStorage.removeItem('kunci'); }
-        else { sessionStorage.setItem('kunci', j.k); localStorage.removeItem('kunci'); }
+        if ($('ingat').checked) { simpanSandi(nm, pw); localStorage.setItem('kunci', j.k); sessionStorage.removeItem('kunci'); }
+        else { hapusSandi(); sessionStorage.setItem('kunci', j.k); localStorage.removeItem('kunci'); }
       } catch (e) {}
       location.replace(location.pathname + (P ? '?p=' + encodeURIComponent(P) : ''));
     }).catch(function (e) {
@@ -136,17 +149,20 @@ function mintaKunci(pesan) {
   $('fGanti').onsubmit = function (ev) {
     ev.preventDefault();
     var b = $('gOk'), er = $('gEr'); er.style.color = '#c62828';
+    if (!$('gId').value.trim() || !$('gPw').value) { er.textContent = 'Isi ID dan kata sandi sekarang.'; return; }
+    if ($('gPwB').value.length < 6) { er.textContent = 'Kata sandi baru minimal 6 karakter.'; return; }
     if ($('gPwB').value !== $('gPwB2').value) { er.textContent = 'Kata sandi baru dan ulangannya tidak sama.'; return; }
-    if (!$('gIdB').value.trim() && !$('gPwB').value) { er.textContent = 'Isi ID baru atau kata sandi baru.'; return; }
-    b.disabled = true; b.textContent = 'Menyimpan…'; er.textContent = '';
-    minta({ api: 'gantiSandi', id: $('gId').value.trim(), sandi: $('gPw').value, idBaru: $('gIdB').value.trim(), sandiBaru: $('gPwB').value }).then(function (j) {
-      b.disabled = false; b.textContent = 'Simpan perubahan';
+    b.disabled = true; b.textContent = 'Memeriksa…'; er.textContent = '';
+    var id = $('gId').value.trim(), baru = $('gPwB').value;
+    minta({ api: 'gantiSandi', id: id, sandi: $('gPw').value, sandiBaru: baru }).then(function (j) {
+      b.disabled = false; b.textContent = 'Simpan kata sandi baru';
       if (!j.ok) throw new Error(j.error);
       er.style.color = '#1b5e20'; er.textContent = '✅ ' + j.pesan;
-      $('nm').value = j.id; $('pw').value = '';
-      ['gId', 'gPw', 'gIdB', 'gPwB', 'gPwB2'].forEach(function (x) { $(x).value = ''; });
+      if (sandiTersimpan().id.toLowerCase() === id.toLowerCase()) simpanSandi(id, baru);
+      $('nm').value = id; $('pw').value = sandiTersimpan().id ? baru : '';
+      ['gPw', 'gPwB', 'gPwB2'].forEach(function (x) { $(x).value = ''; });
     }).catch(function (e) {
-      b.disabled = false; b.textContent = 'Simpan perubahan';
+      b.disabled = false; b.textContent = 'Simpan kata sandi baru';
       er.textContent = e && e.message && e.message.indexOf('fetch') < 0 ? e.message : 'Tidak bisa terhubung. Cek internet lalu coba lagi.';
     });
   };
@@ -160,7 +176,7 @@ function tombolKeluar() {
     b.style.cssText = 'position:fixed;top:10px;right:10px;z-index:9999;width:auto;padding:6px 12px;border:1px solid #c8e6c9;border-radius:16px;background:#fff;color:#1b5e20;font:600 12px Roboto,Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.12)';
     b.onclick = function () {
       if (!confirm('Keluar dari akun ini?')) return;
-      try { Object.keys(localStorage).forEach(function (x) { localStorage.removeItem(x); }); sessionStorage.removeItem('kunci'); } catch (e) {}
+      try { Object.keys(localStorage).forEach(function (x) { if (x.indexOf('ingat_') !== 0 && x !== 'mata') localStorage.removeItem(x); }); sessionStorage.removeItem('kunci'); } catch (e) {}
       location.replace(location.pathname);
     };
     document.body.appendChild(b);
