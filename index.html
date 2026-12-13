@@ -79,7 +79,7 @@ function tampilkan(html, nama) {
     '<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bot Keuangan">' +
     '<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">' +
     '<title>Bot Keuangan</title>' +
-    '<script>var API=' + JSON.stringify(API) + ';(' + pemanggil.toString() + ')()<\/script>';
+    '<script>var API=' + JSON.stringify(API) + ';(' + pemanggil.toString() + ')();(' + tombolKeluar.toString() + ')()<\/script>';
   html = html.replace('<head>', '<head>' + kepala);
   document.open(); document.write(html); document.close();
 }
@@ -87,18 +87,44 @@ function tampilkan(html, nama) {
 function mintaKunci(pesan) {
   document.getElementById('sp').style.display = 'none';
   document.getElementById('msg').innerHTML = '';
-  var d = document.createElement('div'); d.className = 'box';
-  d.innerHTML = '<b>Masukkan link pribadi kamu</b><div class="muted">Tempel link lengkap yang diberikan (yang ada <b>?k=</b>-nya).</div>' +
-    '<input id="in" placeholder="https://...?k=...">' + '<button id="ok">Buka</button>' +
-    (pesan ? '<div class="err">' + pesan + '</div>' : '');
+  var d = document.createElement('form'); d.className = 'box';
+  d.innerHTML = '<b style="font-size:17px">Masuk</b>' +
+    '<div class="muted" style="margin-top:10px">Nama</div><input id="nm" autocomplete="username" placeholder="contoh: iqbal" autocapitalize="none">' +
+    '<div class="muted">Kata sandi</div><input id="pw" type="password" autocomplete="current-password" placeholder="kata sandi">' +
+    '<label class="muted" style="display:block;margin:2px 0 12px"><input type="checkbox" id="lihat" style="width:auto;margin:0 6px 0 0">Tampilkan kata sandi</label>' +
+    '<button id="ok" type="submit">Masuk</button><div class="err" id="er">' + (pesan || '') + '</div>';
   document.getElementById('layar').appendChild(d);
-  document.getElementById('ok').onclick = function () {
-    var v = document.getElementById('in').value.trim(), m = v.match(/[?&]k=([^&#]+)/);
-    var kunci = m ? decodeURIComponent(m[1]) : v;
-    if (!kunci) return;
-    try { localStorage.setItem('kunci', kunci); } catch (e) {}
-    location.href = location.pathname + '?k=' + encodeURIComponent(kunci);
+  document.getElementById('lihat').onchange = function () { document.getElementById('pw').type = this.checked ? 'text' : 'password'; };
+  d.onsubmit = function (ev) {
+    ev.preventDefault();
+    var nm = document.getElementById('nm').value.trim(), pw = document.getElementById('pw').value, btn = document.getElementById('ok');
+    if (!nm || !pw) { document.getElementById('er').textContent = 'Isi nama dan kata sandi.'; return; }
+    btn.disabled = true; btn.textContent = 'Memeriksa…'; document.getElementById('er').textContent = '';
+    minta({ api: 'login', nama: nm, sandi: pw }).then(function (j) {
+      if (!j.ok) throw new Error(j.error);
+      try { localStorage.setItem('kunci', j.k); } catch (e) {}
+      location.replace(location.pathname + (P ? '?p=' + encodeURIComponent(P) : ''));
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = 'Masuk';
+      document.getElementById('er').textContent = e && e.message && e.message.indexOf('fetch') < 0 ? e.message : 'Tidak bisa terhubung. Cek internet lalu coba lagi.';
+    });
   };
+}
+
+/* Tombol Keluar (pojok kanan atas) */
+function tombolKeluar() {
+  function pasang() {
+    if (document.getElementById('btnKeluar')) return;
+    var b = document.createElement('button'); b.id = 'btnKeluar'; b.textContent = 'Keluar';
+    b.style.cssText = 'position:fixed;top:10px;right:10px;z-index:9999;width:auto;padding:6px 12px;border:1px solid #c8e6c9;border-radius:16px;background:#fff;color:#1b5e20;font:600 12px Roboto,Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.12)';
+    b.onclick = function () {
+      if (!confirm('Keluar dari akun ini?')) return;
+      try { Object.keys(localStorage).forEach(function (x) { localStorage.removeItem(x); }); } catch (e) {}
+      location.replace(location.pathname);
+    };
+    document.body.appendChild(b);
+  }
+  if (document.body) pasang(); else window.addEventListener('DOMContentLoaded', pasang);
 }
 
 if (API.indexOf('/exec') < 0) {
