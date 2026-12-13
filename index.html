@@ -139,7 +139,9 @@ if (API.indexOf('/exec') < 0) {
   if (lama && lama.html) {
     // buka langsung dari simpanan (cepat), tampilan terbaru disimpan untuk pembukaan berikutnya
     ambil.then(function (j) { if (j.ok) try { localStorage.setItem(simpan, JSON.stringify(j)); } catch (e) {} }).catch(function () {});
-    tampilkan(lama.html, lama.nama);
+    // tunggu halaman selesai dimuat dulu, supaya tampilan lama benar-benar diganti (bukan ditumpuk di bawah)
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { tampilkan(lama.html, lama.nama); });
+    else setTimeout(function () { tampilkan(lama.html, lama.nama); }, 0);
   } else {
     ambil.then(function (j) {
       if (!j.ok) { try { localStorage.removeItem('kunci'); } catch (e) {} mintaKunci(j.error); return; }
